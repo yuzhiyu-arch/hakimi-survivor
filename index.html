@@ -1,0 +1,949 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23120826'/%3E%3Cpath d='M32 10 L38 26 L54 32 L38 38 L32 54 L26 38 L10 32 L26 26 Z' fill='%23ff7be2' stroke='%23ffe599' stroke-width='2'/%3E%3C/svg%3E" />
+    <title>哈基米幸存者 | Hakimi Survivors</title>
+    <script type="module" crossorigin src="./assets/index-Dn1C69QX.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-C2DHqc0v.css">
+  </head>
+  <body>
+    <canvas id="game-canvas"></canvas>
+
+    <!-- 阶段 4C-P1.5：真·三层哥特星盘动态背景（星云底图 + 星尘 + 鎏金星盘 screen 慢转 + 8 大分馆纹理交叉淡入层） -->
+    <div id="menu-astrolabe-bg" class="astrolabe-bg mode-title" aria-hidden="true">
+      <div class="astro-parallax-nebula">
+        <div id="astro-nebula-img" class="astro-nebula-img"></div>
+        <div id="astro-scene-bg-a" class="astro-scene-bg" data-slot="a"></div>
+        <div id="astro-scene-bg-b" class="astro-scene-bg" data-slot="b"></div>
+        <div class="astrolabe-stardust"></div>
+      </div>
+      <div class="astro-parallax-wheel">
+        <div class="astro-wheel-tint-wrap">
+          <div id="astro-gold-wheel" class="astro-gold-wheel"></div>
+          <svg class="astrolabe-svg" viewBox="0 0 800 800" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="astroGold" x1="0" y1="0" x2="800" y2="800" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#ffe79e" stop-opacity="0.72" />
+                <stop offset="50%" stop-color="#c69cff" stop-opacity="0.45" />
+                <stop offset="100%" stop-color="#7ef2ff" stop-opacity="0.62" />
+              </linearGradient>
+            </defs>
+            <g class="astro-ring-outer" stroke="url(#astroGold)">
+              <circle cx="400" cy="400" r="356" stroke-width="1.4" stroke-dasharray="10 8" />
+              <circle cx="400" cy="400" r="334" stroke-width="1" stroke-opacity="0.65" />
+              <path d="M400 28 L408 56 L400 84 L392 56 Z M400 716 L408 744 L400 772 L392 744 Z M28 400 L56 392 L84 400 L56 408 Z M716 400 L744 392 L772 400 L744 408 Z" fill="#ffe79e" fill-opacity="0.42" stroke="none" />
+            </g>
+            <g class="astro-ring-mid" stroke="url(#astroGold)">
+              <circle cx="400" cy="400" r="258" stroke-width="1.2" stroke-opacity="0.7" />
+              <polygon points="400,142 623,271 623,529 400,658 177,529 177,271" stroke-width="1" stroke-opacity="0.45" />
+              <polygon points="400,658 177,271 623,271" stroke-width="0.9" stroke-opacity="0.34" />
+              <polygon points="400,142 623,529 177,529" stroke-width="0.9" stroke-opacity="0.34" />
+            </g>
+            <g class="astro-ring-inner" stroke="url(#astroGold)">
+              <circle cx="400" cy="400" r="154" stroke-width="1.1" stroke-dasharray="4 6" stroke-opacity="0.75" />
+              <circle cx="400" cy="400" r="96" stroke-width="0.9" stroke-opacity="0.48" />
+            </g>
+          </svg>
+        </div>
+      </div>
+      <div id="astro-theme-glow" class="astro-theme-glow"></div>
+      <div id="astro-wing-texture-a" class="astro-wing-texture" data-slot="a"></div>
+      <div id="astro-wing-texture-b" class="astro-wing-texture" data-slot="b"></div>
+      <canvas id="astro-ambient-canvas" class="astro-ambient-canvas" aria-hidden="true"></canvas>
+      <div class="astro-vignette"></div>
+    </div>
+
+    <!-- 顶部与右下角 HUD 叠加层 -->
+    <div id="hud" class="hud hidden">
+      <div class="exp-bar-track">
+        <div id="hud-exp-fill" class="exp-bar-fill"></div>
+      </div>
+
+      <div class="hud-top-row">
+        <div class="hud-left">
+          <div class="player-badge">
+            <span class="cat-avatar">🐱</span>
+            <div class="player-bars">
+              <div class="player-meta">
+                <span class="player-name">哈基米</span>
+                <span id="hud-level" class="level-pill">Lv.1</span>
+              </div>
+              <div class="hp-track">
+                <div id="hud-hp-fill" class="hp-fill"></div>
+                <div id="hud-shield-fill" class="shield-fill" style="width: 0%"></div>
+                <span id="hud-hp-text" class="hp-text">200 / 200</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="slots-group">
+            <div id="hud-weapon-slots" class="slots-row" aria-label="主动武器槽位"></div>
+            <div id="hud-passive-slots" class="slots-row" aria-label="通用额外技能槽位"></div>
+            <div id="hud-synergy-strip" class="synergy-strip" aria-label="激活合击技"></div>
+          </div>
+
+          <!-- V1.2 弹幕与 BOSS 状态调试悬浮窗（左上角，默认隐藏） -->
+          <div id="debug-hud-stats" class="debug-hud-stats hidden">
+            <div class="debug-hud-row"><span>🎯 同屏敌弹</span><strong id="dbg-stat-bullets">0 / 300</strong></div>
+            <div class="debug-hud-row"><span>👾 BOSS 阶段</span><strong id="dbg-stat-phase">未登场</strong></div>
+            <div class="debug-hud-row"><span>⚡ 技能/虚弱 CD</span><strong id="dbg-stat-cd">--</strong></div>
+          </div>
+        </div>
+
+        <div class="hud-center">
+          <div id="hud-timer" class="timer-display">00:00</div>
+          <div id="hud-wave" class="wave-chip">第 1 波 · Bug 虫初现</div>
+          <div id="hud-stage" class="stage-chip">霓虹紫夜网格</div>
+        </div>
+
+        <div class="hud-right">
+          <div class="currency-chip coin" title="局内星屑币（本局清零，驱动氪金星币炮与重随）">
+            <span>🪙</span>
+            <span id="hud-coins">0</span>
+          </div>
+          <div class="currency-chip can" title="局外永久猫罐头（精英/Boss/结算产出）">
+            <span>🥫</span>
+            <span id="hud-cans">0</span>
+          </div>
+          <div class="currency-chip graze" title="STG 擦弹反击累计次数">
+            <span>⚡</span>
+            <span id="hud-graze">0</span>
+          </div>
+          <div class="kill-chip">
+            <span class="kill-icon">👾</span>
+            <span id="hud-kills">0</span>
+          </div>
+          <button id="btn-admin-hud" class="icon-btn" type="button" title="管理员模式 (F9)">🛠️</button>
+          <button id="btn-mute" class="icon-btn" type="button" title="静音">🔊</button>
+          <button id="btn-pause" class="icon-btn" type="button" title="暂停 (ESC)">⏸</button>
+        </div>
+      </div>
+
+      <!-- Boss 战顶部大型信息条 -->
+      <div id="boss-hud" class="boss-hud hidden">
+        <div class="boss-hud-head">
+          <span id="boss-hud-name" class="boss-hud-name">Boss</span>
+          <div class="boss-hud-badges">
+            <span id="boss-hud-bars-badge" class="boss-hud-bars-badge">×6</span>
+            <span id="boss-hud-phase" class="boss-hud-phase">P1</span>
+          </div>
+        </div>
+        <div id="boss-hud-elems" class="boss-hud-elems"></div>
+        <div id="boss-shield-track" class="boss-shield-track hidden">
+          <div id="boss-shield-fill" class="boss-shield-fill"></div>
+          <span id="boss-shield-text" class="boss-shield-text"></span>
+        </div>
+        <div id="boss-hp-track" class="boss-hp-track">
+          <div id="boss-hp-next-fill" class="boss-hp-next-fill"></div>
+          <div id="boss-hp-fill" class="boss-hp-fill"></div>
+          <div id="boss-hp-flash" class="boss-hp-flash"></div>
+          <span id="boss-hp-text" class="boss-hp-text"></span>
+        </div>
+        <div class="boss-poise-track">
+          <div id="boss-poise-fill" class="boss-poise-fill"></div>
+        </div>
+      </div>
+
+      <div id="wave-banner" class="wave-banner hidden">
+        <div id="wave-banner-title" class="wave-banner-title"></div>
+        <div id="wave-banner-sub" class="wave-banner-sub"></div>
+      </div>
+
+      <!-- 右下角身法与终极技充能指示 -->
+      <div class="hud-bottom-right">
+        <div id="hud-dodge-chip" class="skill-meter-chip locked">
+          <div class="meter-head">
+            <span>💨 星影闪避 [Shift/右键]</span>
+            <strong id="hud-dodge-status">🔒 Lv.4 解锁</strong>
+          </div>
+          <div class="meter-track">
+            <div id="hud-dodge-fill" class="meter-fill dodge" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div id="hud-ult-chip" class="skill-meter-chip ult locked">
+          <div class="meter-head">
+            <span>🌟 1M 记忆洪流 [Space]</span>
+            <strong id="hud-ult-status">🔒 Lv.8 解锁</strong>
+          </div>
+          <div class="meter-track">
+            <div id="hud-ult-fill" class="meter-fill ult" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div id="hud-ex-chip" class="skill-meter-chip ex locked">
+          <div class="meter-head">
+            <span id="hud-ex-name">✨ EX 觉醒奥义 [Q/E]</span>
+            <strong id="hud-ex-status">🔒 Lv.15 解锁</strong>
+          </div>
+          <div class="meter-track">
+            <div id="hud-ex-fill" class="meter-fill ex" style="width: 0%"></div>
+          </div>
+        </div>
+        <div id="hud-matrix-chip" class="skill-meter-chip matrix hidden">
+          <div class="meter-head">
+            <span>🟩 矩阵过载</span>
+            <strong id="hud-matrix-status">0 / 12</strong>
+          </div>
+          <div class="meter-track">
+            <div id="hud-matrix-fill" class="meter-fill matrix" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 阶段五-B：移动端多点触控虚拟摇杆与技能按键层 -->
+    <div id="touch-controls-layer" class="touch-controls-layer hidden" aria-label="移动端虚拟操控层">
+      <div id="touch-joy-zone" class="touch-joy-zone">
+        <div id="touch-joy-base" class="touch-joy-base">
+          <div id="touch-joy-knob" class="touch-joy-knob"></div>
+        </div>
+      </div>
+      <div class="touch-skills-cluster">
+        <button id="touch-btn-dodge" class="touch-skill-btn dodge locked" type="button" aria-label="星影闪避">
+          <span class="touch-skill-icon">💨</span>
+          <span class="touch-skill-label">闪避</span>
+          <span id="touch-mask-dodge" class="touch-skill-mask"></span>
+          <span id="touch-cd-dodge" class="touch-skill-cd">🔒</span>
+        </button>
+        <button id="touch-btn-ult" class="touch-skill-btn ult locked" type="button" aria-label="1M 记忆洪流">
+          <span class="touch-skill-icon">🌟</span>
+          <span class="touch-skill-label">洪流</span>
+          <span id="touch-mask-ult" class="touch-skill-mask"></span>
+          <span id="touch-cd-ult" class="touch-skill-cd">🔒</span>
+        </button>
+        <button id="touch-btn-ex" class="touch-skill-btn ex locked" type="button" aria-label="EX 觉醒大招">
+          <span class="touch-skill-icon">✨</span>
+          <span class="touch-skill-label">EX</span>
+          <span id="touch-mask-ex" class="touch-skill-mask"></span>
+          <span id="touch-cd-ex" class="touch-skill-cd">🔒</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 标题开始页面（阶段 4C-P1.5：100% 全屏无边框单机 ACT 舞台） -->
+    <div id="screen-start" class="act-title-stage">
+      <div class="act-stage-layout">
+        <!-- 左侧利落 ACT 菜单区 -->
+        <div class="act-menu-col">
+          <div class="act-brand-block">
+            <div class="act-eyebrow">STARSEA ROGUELITE ACT · <span id="title-eyebrow-ver">v1.0.0</span></div>
+            <div class="act-title-row">
+              <h1 class="act-main-title">哈基米幸存者</h1>
+              <div id="title-seven-luminaries" class="seven-lum-crest hidden" title="七曜归一 · 星海法则已解锁">
+                <span class="lum-dot" style="--c:#00e5ff"></span>
+                <span class="lum-dot" style="--c:#00ff88"></span>
+                <span class="lum-dot" style="--c:#ff2a4b"></span>
+                <span class="lum-dot" style="--c:#4d88ff"></span>
+                <span class="lum-dot" style="--c:#e8964c"></span>
+                <span class="lum-dot" style="--c:#ff2ed4"></span>
+                <span class="lum-dot" style="--c:#f5c451"></span>
+                <em class="lum-label">七曜归一</em>
+              </div>
+            </div>
+            <div class="act-sub-en">HAKIMI SURVIVORS</div>
+            <div class="act-status-strip">
+              <div class="act-status-pill gold">
+                <span class="act-status-dot"></span>
+                <span>永久猫罐头</span>
+                <strong id="title-vault-cans">0</strong>
+              </div>
+              <div class="act-status-pill" id="title-loadout-summary">
+                <span>🌌 标准星海试炼 · 🐱 均衡猫猫</span>
+              </div>
+            </div>
+          </div>
+
+          <nav class="act-nav-list" aria-label="主菜单">
+            <button id="btn-continue-run" class="act-menu-btn act-continue-btn hidden" type="button">
+              <span class="act-btn-star">✦</span>
+              <span class="act-btn-body">
+                <span class="act-btn-label">继续星海远征（断点续玩）</span>
+                <span id="continue-run-meta" class="act-btn-sub"></span>
+              </span>
+            </button>
+
+            <button id="btn-start" class="act-menu-btn act-primary-entry" type="button">
+              <span class="act-btn-star">✦</span>
+              <span class="act-btn-body">
+                <span class="act-btn-label">开始星海试炼</span>
+                <span class="act-btn-sub">出击整备 · 模式与五大流派</span>
+              </span>
+              <span class="act-btn-arrow">›</span>
+            </button>
+
+            <button id="btn-open-shop" class="act-menu-btn" type="button">
+              <span class="act-btn-star">✦</span>
+              <span class="act-btn-body">
+                <span class="act-btn-label">猫罐头星海商店</span>
+              </span>
+              <span id="btn-shop-badge" class="act-menu-badge gold">0</span>
+            </button>
+
+            <button id="btn-open-codex" class="act-menu-btn" type="button">
+              <span class="act-btn-star">✦</span>
+              <span class="act-btn-body">
+                <span class="act-btn-label">全技能图鉴</span>
+              </span>
+              <span id="btn-codex-badge" class="act-menu-badge">0/0</span>
+            </button>
+
+            <button id="btn-open-settings" class="act-menu-btn" type="button">
+              <span class="act-btn-star">✦</span>
+              <span class="act-btn-body">
+                <span class="act-btn-label">操作说明与演出设置</span>
+              </span>
+            </button>
+          </nav>
+
+          <div class="act-bottom-corner">
+            <button id="btn-admin-start" class="act-admin-link" type="button">
+              ✦ 管理员调试 (F9)
+            </button>
+            <span id="title-version-badge" class="act-version-badge" aria-label="当前版本">v1.0.0</span>
+          </div>
+        </div>
+
+        <!-- 右侧超大幅看板娘展示舞台（保留原比例不裁切 + 鼠标视差 + 连点 3 次切换全员彩蛋） -->
+        <div id="act-hero-stage" class="act-hero-stage">
+          <div class="act-hero-parallax">
+            <div class="act-hero-aura"></div>
+            <div class="act-hero-ring"></div>
+            <button id="btn-title-hero-easter" class="act-hero-btn" type="button" title="连点 3 次切换全员看板娘">
+              <img
+                id="title-hero-sprite"
+                class="act-hero-portrait"
+                src="./assets/sprites/player.png"
+                alt="哈基米"
+              />
+            </button>
+            <div id="title-hero-toast" class="act-hero-toast" aria-live="polite"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 阶段 4C-P1.5：独立【操作说明与演出设置】弹窗 -->
+    <div id="screen-settings" class="overlay hidden">
+      <div class="modal-card gothic-card settings-modal">
+        <div class="meta-modal-header">
+          <div>
+            <span class="upgrade-tag">CONTROLS &amp; PRESENTATION</span>
+            <h2>✦ 操作说明与演出设置</h2>
+          </div>
+        </div>
+
+        <div class="guide-grid">
+          <div class="guide-item">
+            <span class="guide-key">WASD / 方向键</span>
+            <span>移动走位，猫猫全自动索敌攻击</span>
+          </div>
+          <div class="guide-item">
+            <span class="guide-key">Shift / 右键</span>
+            <span>Lv.4 解锁【星影闪避】，带无敌帧冲刺穿弹</span>
+          </div>
+          <div class="guide-item">
+            <span class="guide-key">Space / Q · E</span>
+            <span>Lv.8 常规大招【1M 记忆洪流】与 Lv.15 EX 觉醒奥义</span>
+          </div>
+          <div class="guide-item">
+            <span class="guide-key">1 / 2 / 3 / R / ESC</span>
+            <span>快速选卡 / 重随选项 / 暂停查看全部构筑与图鉴</span>
+          </div>
+          <div class="guide-item">
+            <span class="guide-key">F9</span>
+            <span>随时呼出 / 收起【管理员调试面板】刷 Boss 与测试演出</span>
+          </div>
+        </div>
+
+        <div class="settings-panel-group">
+          <div class="start-setting-row">
+            <span class="setting-label">🎬 大招立绘演出</span>
+            <div class="cutin-mode-group" role="group" aria-label="大招立绘演出开关">
+              <button class="cutin-mode-btn active" data-cutin-mode="full" type="button">完整演出</button>
+              <button class="cutin-mode-btn" data-cutin-mode="compact" type="button">仅精简提示</button>
+              <button class="cutin-mode-btn" data-cutin-mode="off" type="button">关闭</button>
+            </div>
+          </div>
+
+          <div class="start-setting-row">
+            <span class="setting-label">🌌 菜单背景星盘动效</span>
+            <div class="cutin-mode-group" role="group" aria-label="主菜单背景星盘动效开关">
+              <button class="setting-toggle-btn active" data-menu-motion="on" type="button">开</button>
+              <button class="setting-toggle-btn" data-menu-motion="off" type="button">关</button>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <span class="setting-label">📱 触控操作</span>
+            <div class="cutin-mode-group" role="group" aria-label="移动端触控操作开关">
+              <button class="setting-toggle-btn active" data-touch-mode="auto" type="button">自动</button>
+              <button class="setting-toggle-btn" data-touch-mode="on" type="button">开启</button>
+              <button class="setting-toggle-btn" data-touch-mode="off" type="button">关闭</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-actions shop-footer">
+          <button id="btn-settings-close" class="secondary-btn" type="button">← 返回主菜单</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 阶段 4A/4C-P1.5：开局配置面板（复用三层星盘背景 + 放大选中流派角色看板立绘） -->
+    <div id="screen-loadout" class="overlay transparent-stage hidden">
+      <div class="modal-card loadout-modal gothic-card translucent-shell">
+        <div class="meta-modal-header">
+          <div>
+            <span class="upgrade-tag">PRE-RUN LOADOUT</span>
+            <h2>✦ 出击整备 · 模式与开局流派</h2>
+          </div>
+          <div class="meta-vault-chip">
+            <span>🥫 猫罐头</span>
+            <strong id="loadout-vault-cans">0</strong>
+          </div>
+        </div>
+
+        <div id="loadout-stage" class="loadout-stage">
+          <div class="loadout-banner-watermark" aria-hidden="true">STARGATE</div>
+          <div class="loadout-stage-portrait">
+            <div class="loadout-portrait-halo"></div>
+            <img id="loadout-stage-sprite" class="ui-soft-portrait" src="./assets/sprites/player.png" alt="流派代表立绘" />
+          </div>
+          <div class="loadout-stage-info">
+            <div class="loadout-stage-head">
+              <strong id="loadout-stage-title">🐱 均衡猫猫</strong>
+              <span id="loadout-stage-tag" class="loadout-persona-tag">哈基米 · 标准均衡</span>
+            </div>
+            <div id="loadout-stage-desc" class="loadout-stage-desc">全卡池均衡权重，原汁原味的标准猫猫开局。</div>
+            <div id="loadout-shop-summary" class="loadout-shop-summary"></div>
+          </div>
+          <img id="loadout-stage-relic" class="loadout-stage-relic hidden" alt="" aria-hidden="true" />
+        </div>
+
+        <div class="loadout-scroll">
+          <div class="loadout-section">
+            <div class="loadout-section-head">
+              <h3>1. 选择游戏模式</h3>
+              <span class="loadout-hint">通关 1 次标准模式即可永久解锁 BOSS 连战与无尽星穹</span>
+            </div>
+            <div id="loadout-modes-grid" class="loadout-modes-grid"></div>
+          </div>
+
+          <div class="loadout-section">
+            <div class="loadout-section-head">
+              <h3>2. 选择开局流派（永久解锁 · 绝不锁死跨流派构筑）</h3>
+              <span class="loadout-hint">仅提供初始武器/收益与 +25% 对应卡池权重倾斜</span>
+            </div>
+            <div id="loadout-builds-grid" class="loadout-builds-grid"></div>
+          </div>
+
+          <div class="loadout-section">
+            <div class="loadout-section-head">
+              <h3>3. 开局自选武装（基础多槽 / BOSS 专武单核互斥）</h3>
+              <span id="loadout-starter-summary" class="loadout-hint">槽位 1 免费 · 选中 BOSS 专武自动单核独占</span>
+            </div>
+            <div id="loadout-starter-panel" class="loadout-starter-panel"></div>
+          </div>
+
+          <div class="loadout-section">
+            <div class="loadout-section-head">
+              <h3>4. 暗影契约（高难刷猫罐头协议）</h3>
+              <span id="loadout-contract-summary" class="loadout-hint">击败「哈基米镜像」解锁</span>
+            </div>
+            <div id="loadout-contracts-panel" class="loadout-contracts-panel"></div>
+          </div>
+        </div>
+
+        <div class="modal-actions loadout-footer">
+          <button id="btn-launch-run" class="primary-btn" type="button">✦ 确认出击 · 进入星海 ✦</button>
+          <div class="modal-actions-row two-col">
+            <button id="btn-loadout-shop" class="shop-entry-btn" type="button">🥫 去猫罐头商店强化</button>
+            <button id="btn-loadout-back" class="secondary-btn" type="button">返回主菜单</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 阶段 4C-P1.5：永久猫罐头星海商店（真·三层星盘透出 + 8 大分馆专属主题 + 解放立绘 + 鎏金图标） -->
+    <div id="screen-shop" class="overlay transparent-stage hidden" data-shop-theme="basic">
+      <div class="modal-card shop-modal gothic-card translucent-shell">
+        <div class="meta-modal-header shop-header">
+          <div>
+            <span class="upgrade-tag">STARSEA ARMORY · 8 WING ASTROLABE</span>
+            <h2>✦ 永久猫罐头星海商店</h2>
+          </div>
+          <div class="shop-header-right">
+            <div id="shop-vault-cans-wrap" class="meta-vault-chip shop-cans-hud">
+              <span>🥫 猫罐头</span>
+              <strong id="shop-vault-cans">0</strong>
+              <span id="shop-cans-flyout" class="shop-cans-flyout"></span>
+            </div>
+            <button id="btn-shop-respec" class="respec-btn" type="button" title="100% 全额返还所有已花费猫罐头，免费无惩罚">
+              ♻️ 一键洗点（全额免费）
+            </button>
+          </div>
+        </div>
+
+        <div id="shop-tabs" class="shop-tabs" role="tablist"></div>
+        <div id="shop-tab-banner" class="shop-hero-banner"></div>
+        <div id="shop-items-grid" class="shop-items-grid"></div>
+
+        <div class="modal-actions shop-footer">
+          <button id="btn-shop-close" class="secondary-btn" type="button">← 返回</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 阶段 4C-P1：全技能收集图鉴弹窗（主菜单独立入口） -->
+    <div id="screen-codex" class="overlay hidden">
+      <div class="modal-card shop-modal gothic-card codex-modal">
+        <div class="meta-modal-header">
+          <div>
+            <span class="upgrade-tag">SKILL CODEX · DISCOVER TO UNLOCK</span>
+            <h2>📚 星海全技能收集图鉴</h2>
+          </div>
+          <div class="meta-vault-chip">
+            <span>✦ 已收录</span>
+            <strong id="codex-modal-progress">0 / 0</strong>
+          </div>
+        </div>
+        <div id="codex-modal-body" class="codex-wrap"></div>
+        <div class="modal-actions shop-footer">
+          <button id="btn-codex-close" class="secondary-btn" type="button">← 返回主菜单</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 升级三选一弹窗 -->
+    <div id="screen-upgrade" class="overlay hidden">
+      <div class="modal-card upgrade-modal">
+        <div class="upgrade-header">
+          <span class="upgrade-tag">LEVEL UP!</span>
+          <h2>哈基米算力升级 · 三选一</h2>
+          <p>挑选强化方向！点击卡片或按 <strong>1 / 2 / 3</strong></p>
+        </div>
+        <div id="upgrade-cards" class="upgrade-cards"></div>
+        <div class="upgrade-footer">
+          <button id="btn-reroll" class="secondary-btn" type="button">
+            🎲 重随选项 (R) · 剩余 <span id="reroll-count">2</span> 次
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 黄金精英宝箱多连抽弹窗 -->
+    <div id="screen-chest" class="overlay hidden">
+      <div class="modal-card chest-modal">
+        <div class="upgrade-tag">GOLDEN CHEST!</div>
+        <h2 id="chest-title">🧰 黄金精英宝箱 · 幸运连抽!</h2>
+        <p class="chest-sub">以下战利品已自动加入猫猫构筑，准备继续大杀四方！</p>
+        <div id="chest-cards" class="chest-cards"></div>
+        <button id="btn-chest-confirm" class="primary-btn" type="button">✦ 全部收下 (Space / Enter) ✦</button>
+      </div>
+    </div>
+
+    <!-- 暂停详情与怪物图鉴弹窗 -->
+    <div id="screen-pause" class="overlay hidden">
+      <div class="modal-card pause-modal">
+        <div class="pause-header-row">
+          <h2>⏸ 猫猫中场整备面板</h2>
+          <div class="pause-tabs" role="tablist">
+            <button id="btn-tab-build" class="pause-tab-btn active" type="button" role="tab">📊 整备详情</button>
+            <button id="btn-tab-codex" class="pause-tab-btn" type="button" role="tab">📚 技能图鉴</button>
+            <button id="btn-tab-legend" class="pause-tab-btn" type="button" role="tab">🎨 伤害颜色图例</button>
+            <button id="btn-tab-bestiary" class="pause-tab-btn" type="button" role="tab">📖 怪物图鉴与抗性</button>
+          </div>
+        </div>
+
+        <div id="pause-tab-build" class="pause-scroll">
+          <div class="pause-section">
+            <h3>1. 角色实时属性</h3>
+            <div id="pause-stats" class="stats-grid"></div>
+          </div>
+
+          <div class="pause-section">
+            <h3>2. 已解锁技能与专属强化</h3>
+            <div id="pause-skills" class="pause-skills-list"></div>
+          </div>
+
+          <div class="pause-section">
+            <h3>3. 已选通用额外技能</h3>
+            <div id="pause-extras" class="pause-extras-grid"></div>
+          </div>
+
+          <div class="pause-section">
+            <h3>4. 多流派合击技（协奏条件）</h3>
+            <div id="pause-synergies" class="pause-extras-grid"></div>
+          </div>
+
+          <div class="pause-section">
+            <h3>5. 演出、护眼减负与操作设置</h3>
+            <div class="pause-settings-stack">
+              <div class="pause-setting-row">
+                <span>🎬 大招立绘演出</span>
+                <div class="cutin-mode-group" role="group" aria-label="暂停界面大招立绘演出开关">
+                  <button class="cutin-mode-btn active" data-cutin-mode="full" type="button">完整演出</button>
+                  <button class="cutin-mode-btn" data-cutin-mode="compact" type="button">仅精简提示</button>
+                  <button class="cutin-mode-btn" data-cutin-mode="off" type="button">关闭</button>
+                </div>
+              </div>
+
+              <div class="pause-setting-row">
+                <span>✨ 玩家技能透明度（仅我方特效与弹幕）</span>
+                <div class="pause-range-wrap">
+                  <input id="opt-skill-alpha" class="pause-range" type="range" min="20" max="100" step="5" value="75" />
+                  <strong id="opt-skill-alpha-val" class="pause-range-val">75%</strong>
+                </div>
+              </div>
+
+              <div class="pause-setting-row">
+                <span>📊 小怪血条与盾条显示</span>
+                <div class="cutin-mode-group" role="group" aria-label="小怪血条与盾条显示">
+                  <button class="setting-toggle-btn active" data-mob-bars="on" type="button">开</button>
+                  <button class="setting-toggle-btn" data-mob-bars="off" type="button">关</button>
+                </div>
+              </div>
+
+              <div class="pause-setting-row">
+                <span>🔢 伤害数字显示</span>
+                <div class="cutin-mode-group" role="group" aria-label="伤害数字显示">
+                  <button class="setting-toggle-btn active" data-dmg-nums="on" type="button">开</button>
+                  <button class="setting-toggle-btn" data-dmg-nums="off" type="button">关</button>
+                </div>
+              </div>
+
+              <div class="pause-setting-row">
+                <span>📳 震屏强度</span>
+                <div class="cutin-mode-group" role="group" aria-label="震屏强度">
+                  <button class="setting-toggle-btn active" data-shake-mode="on" type="button">开</button>
+                  <button class="setting-toggle-btn" data-shake-mode="weak" type="button">弱</button>
+                  <button class="setting-toggle-btn" data-shake-mode="off" type="button">关</button>
+                </div>
+              </div>
+
+              <div class="pause-setting-row">
+                <span>🌌 菜单背景星盘动效</span>
+                <div class="cutin-mode-group" role="group" aria-label="菜单背景星盘动效">
+                  <button class="setting-toggle-btn active" data-menu-motion="on" type="button">开</button>
+                  <button class="setting-toggle-btn" data-menu-motion="off" type="button">关</button>
+                </div>
+              </div>
+
+              <div class="visual-opt-row">
+                <span>📱 触控操作</span>
+                <div class="cutin-mode-group" role="group" aria-label="暂停页触控操作开关">
+                  <button class="setting-toggle-btn active" data-touch-mode="auto" type="button">自动</button>
+                  <button class="setting-toggle-btn" data-touch-mode="on" type="button">开启</button>
+                  <button class="setting-toggle-btn" data-touch-mode="off" type="button">关闭</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="pause-tab-codex" class="pause-scroll hidden">
+          <div id="pause-codex" class="codex-wrap"></div>
+        </div>
+
+        <div id="pause-tab-legend" class="pause-scroll hidden">
+          <div id="pause-legend" class="legend-wrap"></div>
+        </div>
+
+        <div id="pause-tab-bestiary" class="pause-scroll hidden">
+          <div id="pause-bestiary" class="bestiary-wrap"></div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btn-resume" class="primary-btn" type="button">继续割草 (ESC)</button>
+          <div class="modal-actions-row four-col">
+            <button id="btn-save-exit" class="save-exit-btn" type="button">💾 保存并退出</button>
+            <button id="btn-admin-pause" class="secondary-btn" type="button">🛠️ 管理员 (F9)</button>
+            <button id="btn-restart-pause" class="secondary-btn" type="button">重新开局</button>
+            <button id="btn-finish-pause" class="danger-btn" type="button">提前结算</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 结算弹窗 -->
+    <div id="screen-gameover" class="overlay hidden">
+      <div class="modal-card gameover-modal">
+        <h2 id="gameover-title">本局战报</h2>
+        <p id="gameover-quote" class="gameover-quote"></p>
+        <div id="gameover-stats" class="stats-grid"></div>
+        <div class="damage-section">
+          <h3>武器伤害统计</h3>
+          <div id="gameover-damage" class="damage-list"></div>
+        </div>
+        <div class="modal-actions">
+          <div class="modal-actions-row two-col">
+            <button id="btn-restart-over" class="primary-btn" type="button">✦ 再来一把！✦</button>
+            <button id="btn-return-title" class="secondary-btn" type="button">🏠 返回主菜单 / 商店</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 独立可折叠管理员调试抽屉 (F9) -->
+    <aside id="admin-drawer" class="admin-drawer hidden" aria-label="管理员调试面板">
+      <div class="admin-header">
+        <div>
+          <span class="admin-badge">ADMIN / F9</span>
+          <strong>哈基米调试控制台</strong>
+        </div>
+        <button id="btn-admin-close" class="admin-close" type="button" title="收起 (F9)">✕</button>
+      </div>
+
+      <div class="admin-body">
+        <div class="adm-group">
+          <div class="adm-title">一键升级与技能解锁</div>
+          <div class="adm-btn-row">
+            <button id="adm-lvl-1" class="adm-btn" type="button">+1 级(抽卡)</button>
+            <button id="adm-lvl-5" class="adm-btn" type="button">+5 级(抽卡)</button>
+          </div>
+          <div class="adm-btn-row">
+            <button id="adm-unlock-dodge" class="adm-btn" type="button">解锁闪避</button>
+            <button id="adm-unlock-ult" class="adm-btn" type="button">解锁常规大招</button>
+            <button id="adm-ready-ult" class="adm-btn accent" type="button">大招就绪</button>
+          </div>
+          <div class="adm-control-row">
+            <select id="adm-ex-select" class="adm-select"></select>
+            <button id="adm-ex-unlock" class="adm-btn" type="button">解锁/切换 EX</button>
+            <button id="adm-ex-ready" class="adm-btn accent" type="button">EX 就绪</button>
+          </div>
+        </div>
+
+        <div class="adm-group">
+          <div class="adm-title">武器 / 专属 Buff / 额外技能直达</div>
+          <div class="adm-control-row">
+            <select id="adm-weapon-select" class="adm-select"></select>
+            <button id="adm-weapon-add" class="adm-btn" type="button">添加</button>
+          </div>
+          <div class="adm-btn-row">
+            <button id="adm-max-agents" class="adm-btn accent" type="button">🤖 一键赋予全部 9 个子代理</button>
+          </div>
+          <div class="adm-control-row">
+            <select id="adm-wbuff-select" class="adm-select"></select>
+            <button id="adm-wbuff-add" class="adm-btn" type="button">+1</button>
+            <button id="adm-wbuff-max" class="adm-btn" type="button">满</button>
+          </div>
+          <div class="adm-control-row">
+            <select id="adm-extra-select" class="adm-select"></select>
+            <button id="adm-extra-add" class="adm-btn" type="button">+1</button>
+            <button id="adm-extra-max" class="adm-btn" type="button">满</button>
+          </div>
+        </div>
+
+        <div class="adm-group">
+          <div class="adm-title">实时参数与立绘 Cut-in 预览</div>
+          <label class="adm-toggle">
+            <input id="adm-god-mode" type="checkbox" />
+            <span>🛡️ 开启无敌锁血 (God Mode)</span>
+          </label>
+          <label class="adm-toggle">
+            <input id="adm-zero-cd" type="checkbox" />
+            <span>⚡ 所有大招与闪避零冷却</span>
+          </label>
+          <div class="adm-control-row">
+            <select id="adm-cutin-select" class="adm-select"></select>
+            <button id="adm-cutin-preview" class="adm-btn accent" type="button">预览立绘</button>
+          </div>
+          <div class="adm-slider-row">
+            <span>攻击倍率</span>
+            <input id="adm-atk-slider" type="range" min="0.5" max="5" step="0.5" value="1" />
+            <strong id="adm-atk-val">1.0x</strong>
+          </div>
+          <div class="adm-slider-row">
+            <span>移速倍率</span>
+            <input id="adm-spd-slider" type="range" min="0.6" max="2.5" step="0.1" value="1" />
+            <strong id="adm-spd-val">1.0x</strong>
+          </div>
+          <div class="adm-slider-row">
+            <span>额外暴击</span>
+            <input id="adm-crit-slider" type="range" min="0" max="80" step="5" value="0" />
+            <strong id="adm-crit-val">+0%</strong>
+          </div>
+          <div class="adm-slider-row">
+            <span>经验倍率</span>
+            <input id="adm-exp-slider" type="range" min="1" max="10" step="0.5" value="1" />
+            <strong id="adm-exp-val">1.0x</strong>
+          </div>
+          <div class="adm-slider-row">
+            <span>刷怪倍率</span>
+            <input id="adm-spawn-slider" type="range" min="0" max="3" step="0.1" value="1" />
+            <strong id="adm-spawn-val">1.0x</strong>
+          </div>
+          <div class="adm-btn-row">
+            <span class="adm-mini-label">倍速</span>
+            <button class="adm-btn adm-speed-btn" data-speed="0.5" type="button">0.5x</button>
+            <button class="adm-btn adm-speed-btn active" data-speed="1" type="button">1x</button>
+            <button class="adm-btn adm-speed-btn" data-speed="2" type="button">2x</button>
+            <button class="adm-btn adm-speed-btn" data-speed="4" type="button">4x</button>
+          </div>
+        </div>
+
+        <div class="adm-group">
+          <div class="adm-title">战场清场与指定刷怪 / 双货币调试</div>
+          <div class="adm-btn-row">
+            <button id="adm-clear-mobs" class="adm-btn" type="button">🧹 清空小怪</button>
+            <button id="adm-magnet-exp" class="adm-btn" type="button">🧲 吸光掉落</button>
+          </div>
+          <div class="adm-btn-row">
+            <button id="adm-sub-coins" class="adm-btn" type="button">🪙 -100 星屑币</button>
+            <button id="adm-add-coins" class="adm-btn" type="button">🪙 +100 星屑币</button>
+          </div>
+          <div class="adm-btn-row">
+            <button id="adm-sub-cans" class="adm-btn" type="button">🥫 -10 猫罐头</button>
+            <button id="adm-add-cans" class="adm-btn" type="button">🥫 +10 猫罐头</button>
+          </div>
+          <div class="adm-control-row">
+            <select id="adm-mob-select" class="adm-select"></select>
+            <button id="adm-spawn-mob" class="adm-btn" type="button">刷小怪</button>
+          </div>
+          <div class="adm-control-row">
+            <select id="adm-elite-select" class="adm-select"></select>
+            <select id="adm-elite-tier" class="adm-select" style="max-width: 112px;">
+              <option value="">自动档位</option>
+              <option value="lv1_5">Lv.1~5 档</option>
+              <option value="lv6_10">Lv.6~10 档</option>
+              <option value="lv11_15">Lv.11~15 档</option>
+              <option value="lv16_20">Lv.16~20 首领</option>
+            </select>
+            <button id="adm-spawn-elite" class="adm-btn accent" type="button">刷精英/小Boss</button>
+          </div>
+          <div class="adm-control-row">
+            <select id="adm-boss-select" class="adm-select"></select>
+            <button id="adm-spawn-boss" class="adm-btn danger" type="button">刷 Boss</button>
+            <button id="adm-boss-phase2" class="adm-btn accent" type="button">P2</button>
+            <button id="adm-boss-phase3" class="adm-btn danger" type="button">P3</button>
+            <button id="adm-clear-boss" class="adm-btn" type="button">清除</button>
+          </div>
+        </div>
+
+        <div class="adm-group">
+          <div class="adm-title">🎯 V1.2 弹幕与判定调试可视化（默认关）</div>
+          <label class="adm-toggle">
+            <input id="adm-dbg-hitbox" type="checkbox" />
+            <span>🟢 显示真实 Hitbox（11U心核 + 65%敌弹判定圈）</span>
+          </label>
+          <label class="adm-toggle">
+            <input id="adm-dbg-arrows" type="checkbox" />
+            <span>➡️ 显示弹幕运动方向箭头</span>
+          </label>
+          <label class="adm-toggle">
+            <input id="adm-dbg-tracking" type="checkbox" />
+            <span>🎯 显示追踪弹目标连线</span>
+          </label>
+          <label class="adm-toggle">
+            <input id="adm-dbg-warnings" type="checkbox" />
+            <span>⚠️ 高亮敌方攻击预警边界</span>
+          </label>
+          <label class="adm-toggle">
+            <input id="adm-dbg-stats" type="checkbox" />
+            <span>📊 左上角显示弹幕池与 BOSS 实时状态</span>
+          </label>
+          <label class="adm-toggle">
+            <input id="adm-dbg-fps" type="checkbox" />
+            <span>⚡ 显示轻量 FPS 采样诊断仪 (快捷键 F8)</span>
+          </label>
+        </div>
+
+        <div class="adm-group">
+          <div class="adm-title">💾 存档与成长调试（阶段 4A）</div>
+          <div class="adm-btn-row">
+            <button id="adm-save-add-cans" class="adm-btn accent" type="button">🥫 +10000 猫罐头</button>
+          </div>
+          <div class="adm-btn-row">
+            <button id="adm-save-max-shop" class="adm-btn" type="button">🛒 买满全量商店</button>
+            <button id="adm-save-respec-shop" class="adm-btn" type="button">♻️ 洗点清空商店</button>
+          </div>
+          <div class="adm-btn-row">
+            <button id="adm-refill-bans" class="adm-btn accent" type="button">🚫 补满局内 Ban 卡次数</button>
+          </div>
+          <div class="adm-btn-row">
+            <button id="adm-save-unlock-builds" class="adm-btn" type="button">✨ 解锁全部 5 流派</button>
+            <button id="adm-save-unlock-modes" class="adm-btn" type="button">🔥 解锁连战与无尽</button>
+          </div>
+          <div class="adm-btn-row">
+            <button id="adm-save-reset" class="adm-btn danger" type="button">🗑️ 清空本地存档</button>
+          </div>
+        </div>
+
+        <div class="adm-group">
+          <div class="adm-title">👑 4B/4C-P2 终局战利品与契约调试</div>
+          <div class="adm-btn-row">
+            <button id="adm-4b-unlock-all" class="adm-btn accent" type="button">🏆 全解锁 7 BOSS 首杀/共鸣/七曜</button>
+          </div>
+          <div class="adm-btn-row">
+            <button id="adm-unlock-all-starters" class="adm-btn accent" type="button">🎒 解锁 3 槽+7 专武开局权</button>
+            <button id="adm-upgrade-boss-wep" class="adm-btn danger" type="button">⬆️ 当前 BOSS 专武升阶</button>
+          </div>
+          <div class="adm-btn-row">
+            <button id="adm-contracts-all-on" class="adm-btn danger" type="button">🌑 一键全开暗影契约</button>
+            <button id="adm-contracts-all-off" class="adm-btn" type="button">✨ 一键全关暗影契约</button>
+          </div>
+          <div class="adm-control-row">
+            <select id="adm-4b-boss-wep" class="adm-select"></select>
+            <button id="adm-4b-equip-wep" class="adm-btn" type="button">装备专属武器</button>
+          </div>
+          <div class="adm-control-row">
+            <select id="adm-4b-chest-boss" class="adm-select"></select>
+            <button id="adm-4b-spawn-chest" class="adm-btn accent" type="button">脚下生成主题宝箱</button>
+          </div>
+          <div class="adm-btn-row">
+            <button id="adm-codex-unlock-all" class="adm-btn accent" type="button">📚 全解锁技能图鉴</button>
+            <button id="adm-codex-reset" class="adm-btn" type="button">♻️ 重置技能图鉴</button>
+          </div>
+          <div class="adm-control-row">
+            <select id="adm-boss-new-skill" class="adm-select"></select>
+            <button id="adm-trigger-boss-skill" class="adm-btn danger" type="button">⚡ 释放新招牌技</button>
+          </div>
+          <div class="adm-control-row">
+            <button id="adm-trigger-grok-p3" class="adm-btn danger" type="button">⚡ 触发 Grok 新技</button>
+            <button id="adm-trigger-clone-steal" class="adm-btn accent" type="button">🪞 镜像全BOSS窃取</button>
+          </div>
+          <div class="adm-control-row">
+            <select id="adm-danmaku-pattern" class="adm-select"></select>
+            <button id="adm-preview-danmaku" class="adm-btn accent" type="button">🌸 预览花样弹幕</button>
+          </div>
+        </div>
+
+        <div class="adm-group">
+          <div class="adm-log-head">
+            <span class="adm-title">🛰️ 刷怪监控日志（同步 Console）</span>
+            <button id="adm-clear-log" class="adm-mini-clear" type="button">清空</button>
+          </div>
+          <div id="adm-spawn-log" class="adm-log-box">
+            <div class="adm-log-empty">等待精英怪 / 小 Boss / 主线 Boss 刷新...</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 二次元斜切立绘 Cut-in 与精简演出横幅 -->
+    <div id="cutin-overlay" class="cutin-overlay hidden" aria-hidden="true">
+      <div id="cutin-band" class="cutin-band">
+        <div class="cutin-portrait-frame">
+          <canvas id="cutin-portrait-canvas" width="220" height="220"></canvas>
+        </div>
+        <div class="cutin-copy">
+          <div id="cutin-tag" class="cutin-tag">ULTIMATE</div>
+          <div id="cutin-title" class="cutin-title">🌟 1M 记忆洪流</div>
+          <div id="cutin-quote" class="cutin-quote">全数据库检索展开！</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="cutin-compact" class="cutin-compact hidden" aria-hidden="true">
+      <div id="cutin-compact-title" class="cutin-compact-title">🌟 1M 记忆洪流</div>
+      <div id="cutin-compact-sub" class="cutin-compact-sub">全数据库检索展开！</div>
+    </div>
+
+    <!-- 阶段 4C-P1.6：全局菜单鼠标点击星芒交互特效层（严格 pointer-events: none + 并发上限 8） -->
+    <div id="ui-click-fx-layer" class="ui-click-fx-layer" aria-hidden="true"></div>
+
+  </body>
+</html>
